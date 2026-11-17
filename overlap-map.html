@@ -139,6 +139,11 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
 .conv-bubble b { font-size: 11px; font-weight: 700; }
 .conv-bubble span { font-size: 9px; font-weight: 500; opacity: .95; }
 .conv-bubble.low { background: #fff !important; color: #94a3b8; border: 1.5px dashed #94a3b8; box-shadow: none; }
+/* conv-band-toggles */
+.band-tog { display: flex; align-items: center; gap: 4px; padding: 3px 7px; font-family: "DM Sans", sans-serif; font-size: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; transition: all .12s; white-space: nowrap; }
+.band-tog:hover { border-color: var(--muted); }
+.band-tog.off { color: var(--muted); background: var(--surface2); text-decoration: line-through; opacity: .6; }
+.band-tog.off .legend-dot { opacity: .35; }
 </style>
 
 <script>
@@ -340,15 +345,12 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
         <span class="val" id="minEnqVal">20</span>
       </div>
 
-      <div class="layer-group conv-only">
-        <button class="tog conv" id="btn-hide-low" onclick="toggleHideLow()" title="Hide areas below the minimum">Hide low volume</button>
-      </div>
-
-      <div class="legend conv-only" id="convLegend">
-        <span class="legend-item"><span class="legend-dot" style="background:#e24b4a"></span>Below avg</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Around avg</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#18a058"></span>Above avg</span>
-        <span class="legend-item"><span class="legend-dot" style="background:#fff;border:1.5px dashed #94a3b8"></span>Low volume</span>
+      <div class="legend conv-only" id="convLegend" title="Click a colour to show or hide it on the map">
+        <span class="layer-group-label">Show</span>
+        <button class="band-tog" id="band-red" onclick="toggleBand('red')"><span class="legend-dot" style="background:#e24b4a"></span>Below avg</button>
+        <button class="band-tog" id="band-amber" onclick="toggleBand('amber')"><span class="legend-dot" style="background:#f59e0b"></span>Around avg</button>
+        <button class="band-tog" id="band-green" onclick="toggleBand('green')"><span class="legend-dot" style="background:#18a058"></span>Above avg</button>
+        <button class="band-tog" id="btn-hide-low" onclick="toggleHideLow()"><span class="legend-dot" style="background:#fff;border:1.5px dashed #94a3b8"></span>Low volume</button>
       </div>
 
       <div style="display:flex;gap:5px;margin-left:auto">
@@ -1647,6 +1649,7 @@ const conv = {
   level: 'area',
   minEnq: { area: 20, district: 10 },
   hideLow: false,
+  hiddenBands: { red: false, amber: false, green: false },
   groups: [],
   summary: null,
   markers: {}
@@ -1741,7 +1744,7 @@ function updateMinEnq() {
 
 function toggleHideLow() {
   conv.hideLow = !conv.hideLow;
-  document.getElementById('btn-hide-low').classList.toggle('active', conv.hideLow);
+  document.getElementById('btn-hide-low').classList.toggle('off', conv.hideLow);
   if (conv.groups.length) drawConversion();
 }
 
@@ -1906,8 +1909,26 @@ function convColour(g) {
   return indexColour(g.index);
 }
 
+/* Colour band for a group: red / amber / green, or low (below minimum). */
+function convBand(g) {
+  if (!g.enough || g.index == null) return 'low';
+  if (g.index >= 120) return 'green';
+  if (g.index >= 80) return 'amber';
+  return 'red';
+}
+
+function convBandShown(band) {
+  return band === 'low' ? !conv.hideLow : !conv.hiddenBands[band];
+}
+
+function toggleBand(band) {
+  conv.hiddenBands[band] = !conv.hiddenBands[band];
+  document.getElementById('band-' + band).classList.toggle('off', conv.hiddenBands[band]);
+  if (conv.groups.length) drawConversion();
+}
+
 function convVisibleGroups() {
-  return conv.groups.filter(g => g.lat != null && (g.enough || !conv.hideLow));
+  return conv.groups.filter(g => g.lat != null && convBandShown(convBand(g)));
 }
 
 function convPopup(g) {
@@ -1975,7 +1996,9 @@ function drawConversion() {
 function focusConvGroup(key) {
   const g = conv.groups.find(x => x.key === key);
   if (!g || g.lat == null) return;
-  if (!g.enough && conv.hideLow) toggleHideLow();
+  const band = convBand(g);
+  if (band === 'low') { if (conv.hideLow) toggleHideLow(); }
+  else if (conv.hiddenBands[band]) toggleBand(band);
   map.setView([g.lat, g.lng], Math.max(map.getZoom(), conv.level === 'area' ? 9 : 11), { animate: false });
   const m = conv.markers[key];
   if (m) m.openPopup();
