@@ -18,7 +18,7 @@
   window.__pdFeedback = true;
 
   // Apps Script web app address (Deploy > Manage deployments > Web app URL).
-  var FEEDBACK_URL = '';
+  var FEEDBACK_URL = 'https://script.google.com/macros/s/AKfycbz4Z-WnFNiYEjljIBxMpO6KbQW4QfUqKMEqTY-Qir6zTHGW7XklHQhvLGRj13WEaxBKog/exec';
 
   var cfg = window.PD_FEEDBACK || {};
   var url = cfg.url || FEEDBACK_URL;
