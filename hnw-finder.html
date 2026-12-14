@@ -882,7 +882,7 @@ async function exportMapPDF() {
     pdSetActive_customers(name);
     var data = all[name].data;
     if (typeof customerData !== 'undefined') customerData = data;
-    var _pa=document.getElementById("pasteArea");var _entry=all[name];if(_pa&&_entry){  var _rows=(_entry.data||[]).map(function(r){    return (r&&typeof r==="object")?(r.postcode||""):String(r);  }).filter(Boolean);  var _raw=_entry.rawText||(_rows.length?_rows.join("\n"):"");  if(_raw){_pa.value=_raw;_pa.dispatchEvent(new Event("input"));}}if(typeof checkReady==="function") checkReady();
+    var _pa=document.getElementById("pasteArea");var _entry=all[name];if(_pa&&_entry){  var _rows=(_entry.data||[]).map(function(r){    return (r&&typeof r==="object")?(r.postcode||""):String(r);  }).filter(Boolean);  var _saved=(_entry.rawText&&_entry.rawText.indexOf("[object Object]")===-1)?_entry.rawText:"";  var _raw=_saved||(_rows.length?_rows.join("\n"):"");  if(_raw){_pa.value=_raw;_pa.dispatchEvent(new Event("input"));}}if(typeof checkReady==="function") checkReady();
     updateActiveBadge_customers(name, all[name]);
   };
 
@@ -928,7 +928,7 @@ async function exportMapPDF() {
       if (active && active.data && active.data.length) {
         if (typeof customerData !== 'undefined') customerData = active.data;
         var name = active.name; // make `name` available to on_load_extra (same scope as pdUseSelected)
-        var _pa=document.getElementById("pasteArea");var _entry=all[name];if(_pa&&_entry){  var _rows=(_entry.data||[]).map(function(r){    return (r&&typeof r==="object")?(r.postcode||""):String(r);  }).filter(Boolean);  var _raw=_entry.rawText||(_rows.length?_rows.join("\n"):"");  if(_raw){_pa.value=_raw;_pa.dispatchEvent(new Event("input"));}}if(typeof checkReady==="function") checkReady();
+        var _pa=document.getElementById("pasteArea");var _entry=all[name];if(_pa&&_entry){  var _rows=(_entry.data||[]).map(function(r){    return (r&&typeof r==="object")?(r.postcode||""):String(r);  }).filter(Boolean);  var _saved=(_entry.rawText&&_entry.rawText.indexOf("[object Object]")===-1)?_entry.rawText:"";  var _raw=_saved||(_rows.length?_rows.join("\n"):"");  if(_raw){_pa.value=_raw;_pa.dispatchEvent(new Event("input"));}}if(typeof checkReady==="function") checkReady();
       }
     }
   });
@@ -1000,7 +1000,13 @@ document.addEventListener('DOMContentLoaded', function() {
       var stored = JSON.parse(localStorage.getItem('geo_pd_pd_customers_datasets')||'{}');
       var entry = stored[active.name];
       if (entry) {
-        var rawText = entry.rawText || (entry.data && entry.data.length ? entry.data.join('\n') : '');
+        // Stored rows may be PDCSV record objects (launcher uploads) or bare
+        // strings (older saves): map to postcodes so we never write "[object Object]".
+        var _rows = (entry.data || []).map(function(r) {
+          return (r && typeof r === 'object') ? (r.postcode || '') : String(r);
+        }).filter(Boolean);
+        var _savedText = (entry.rawText && entry.rawText.indexOf('[object Object]') === -1) ? entry.rawText : '';
+        var rawText = _savedText || (_rows.length ? _rows.join('\n') : '');
         var pa = document.getElementById('pasteArea');
         if (pa && rawText) {
           pa.value = rawText;
