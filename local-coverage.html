@@ -229,8 +229,8 @@ textarea:focus{border-color:var(--primary);}
     <div class="card-header">👥 Customer postcodes</div>
     <div class="card-body">
       <label class="upload-label" id="uploadLabel">
-        <input type="file" id="fileInput" accept=".csv,.txt">
-        📂 <strong>Upload CSV</strong> or drag & drop
+        <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls">
+        📂 <strong>Upload CSV or Excel</strong> or drag & drop
         <div id="fileName" style="font-size:11px;color:var(--c-loc);margin-top:3px;font-weight:500"></div>
       </label>
       <textarea id="pasteArea" placeholder="Paste postcodes here&#10;TN1 1AA&#10;BN1 2BB&#10;CT1 3CC"></textarea>
@@ -1111,7 +1111,7 @@ async function exportMapPDF() {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';

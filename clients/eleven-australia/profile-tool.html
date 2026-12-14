@@ -281,8 +281,8 @@ textarea:focus{border-color:var(--pd-green);}
   <div class="sidebar">
     <div class="section-label">Your customer postcodes</div>
     <label class="upload-label" id="uploadLabel">
-      <input type="file" id="fileInput" accept=".csv,.txt">
-      📂 <strong>Upload CSV</strong> or drag &amp; drop
+      <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls">
+      📂 <strong>Upload CSV or Excel</strong> or drag &amp; drop
       <div id="fileName" style="font-size:11px;font-weight:500;margin-top:3px;color:var(--c1)"></div>
     </label>
     <textarea id="pasteArea" placeholder="Paste postcodes here&#10;SW1A 2AA&#10;M1 1AE&#10;B1 1BB&#10;&#10;One per row. Headers optional."></textarea>
@@ -1760,7 +1760,7 @@ renderUnderindex = function(r) {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';

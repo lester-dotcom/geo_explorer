@@ -256,8 +256,8 @@ header h1 { font-size: 14px; font-weight: 400; color: var(--muted); }
       <div class="card">
         <div class="card-body">
           <label class="upload-label" id="uploadLabel">
-            <input type="file" id="fileInput" accept=".csv,.txt" style="display:none">
-            📂 <strong>Upload CSV</strong> or drag &amp; drop
+            <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls" style="display:none">
+            📂 <strong>Upload CSV or Excel</strong> or drag &amp; drop
             <div id="fileName" style="font-size:11px;color:var(--muted);margin-top:3px;font-weight:500"></div>
           </label>
           <textarea class="inp" id="pasteArea" rows="4" placeholder="Paste postcodes here&#10;One per row. CSV OK." style="resize:vertical;font-size:11px;text-transform:none"></textarea>
@@ -994,7 +994,7 @@ async function exportMapPDF() {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';

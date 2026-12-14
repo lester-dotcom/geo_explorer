@@ -242,7 +242,7 @@ def dataset_picker_js(ns='customers', color='#16a34a', label_id='uploadLabel',
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-{ns}" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-{ns}" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';
@@ -592,7 +592,7 @@ document.addEventListener('DOMContentLoaded', function() {{
 def patch_launcher(html, slug):
     """
     Injects a 'Your Data' management card into the launcher index.html.
-    Users upload CSV files here; datasets are saved to localStorage and
+    Users upload CSV or Excel files here; datasets are saved to localStorage and
     immediately available in every tool without re-uploading.
     """
     ds_key_c  = f'geo_pd_{slug}_customers_datasets'
@@ -683,8 +683,8 @@ def patch_launcher(html, slug):
       + 'style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">'
       + '</div>'
       + '<div style="flex:1;min-width:160px">'
-      + '<label style="display:block;font-size:12px;color:#6b7280;margin-bottom:4px">CSV / TXT file</label>'
-      + '<input id="pd-new-file" type="file" accept=".csv,.txt" '
+      + '<label style="display:block;font-size:12px;color:#6b7280;margin-bottom:4px">CSV or Excel file (or drop it here)</label>'
+      + '<input id="pd-new-file" type="file" accept=".csv,.txt,.xlsx,.xls" '
       + 'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;background:#fff">'
       + '</div>'
       + '<button onclick="pdLauncherUpload()" style="padding:8px 18px;background:#4f46e5;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">Save Dataset</button>'
@@ -798,11 +798,26 @@ TOOL_FILES = [
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
+# ── Beta feedback button ───────────────────────────────────────────────────────
+
+def add_feedback(html, client_name, prefix='../../'):
+    """Add the floating beta feedback button. pd_feedback.js holds the
+    Apps Script address, so it can change without a rebuild."""
+    if 'pd_feedback.js' in html:
+        return html
+    tag = (f'<script>window.PD_FEEDBACK = {{ client: {client_name!r} }};</script>\n'
+           f'<script src="{prefix}pd_feedback.js" defer></script>\n')
+    i = html.rfind('</body>')  # the last one: briefs carry '</body>' inside script strings
+    return html[:i] + tag + html[i:] if i >= 0 else html + tag
+
+
 def main():
     parser = argparse.ArgumentParser(description='Create a client Geo Explorer instance')
     parser.add_argument('--client', required=True, help='Client display name (e.g. "Acme Corp")')
     parser.add_argument('--slug', help='URL slug override (default: derived from client name)')
     parser.add_argument('--pin', help='Access PIN (recommended). E.g. --pin 4821')
+    parser.add_argument('--beta', action='store_true',
+                        help='Add the Beta feedback button to every tool and the launcher')
     args = parser.parse_args()
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -817,6 +832,7 @@ def main():
     print(f"  Client  : {args.client}")
     print(f"  Slug    : {slug}")
     print(f"  PIN     : {'set ✓' if args.pin else 'none (unprotected)'}")
+    print(f"  Beta    : {'feedback button on' if args.beta else 'off'}")
     print(f"  Output  : clients/{slug}/")
     print()
 
@@ -882,6 +898,19 @@ def main():
             print(f"  ✓ Patched  : profile-tool/index.html")
         else:
             print(f"  ○ Copied   : profile-tool/")
+
+    if args.beta:
+        for root, _d, files in os.walk(out_dir):
+            for fn in files:
+                if not fn.endswith('.html'):
+                    continue
+                fp = os.path.join(root, fn)
+                depth = os.path.relpath(fp, out_dir).count(os.sep)
+                with open(fp, encoding='utf-8') as f:
+                    h = f.read()
+                with open(fp, 'w', encoding='utf-8') as f:
+                    f.write(add_feedback(h, args.client, '../' * (2 + depth)))
+        print('  ✓ Beta feedback button added')
 
     print(f"\n  {processed} files written to clients/{slug}/")
     print(f"\n── Next steps ──────────────────────────────────────────────")

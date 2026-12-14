@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<script>
+/* ── Pratt Digital PIN gate ── */
+(function() {
+  var SESSION_KEY = 'geo_pd_level-lifts_auth';
+
+  async function sha256(str) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0');}).join('');
+  }
+
+  var correctHash = null;
+  sha256('1978').then(function(h) { correctHash = h; });
+
+  if (sessionStorage.getItem(SESSION_KEY) === '1') return;
+
+  var overlay = document.createElement('div');
+  overlay.id = 'pd-pin-overlay';
+  overlay.style.cssText = [
+    'position:fixed','inset:0','z-index:99999',
+    'background:rgba(15,23,42,0.97)',
+    'display:flex','align-items:center','justify-content:center',
+    'font-family:system-ui,sans-serif'
+  ].join(';');
+
+  overlay.innerHTML = [
+    '<div style="background:#1e293b;border-radius:16px;padding:40px 36px;',
+    'max-width:340px;width:90%;text-align:center;box-shadow:0 25px 60px rgba(0,0,0,.5)">',
+    '<div style="font-size:28px;margin-bottom:8px">🔒</div>',
+    '<h2 style="color:#f1f5f9;margin:0 0 6px;font-size:18px">Geo Intelligence Suite</h2>',
+    '<p style="color:#94a3b8;font-size:13px;margin:0 0 24px">Enter your access PIN to continue</p>',
+    '<input id="pd-pin-input" type="password" inputmode="numeric" maxlength="10" ',
+    'placeholder="PIN" style="width:100%;box-sizing:border-box;padding:12px 16px;',
+    'font-size:20px;letter-spacing:6px;text-align:center;border:1.5px solid #334155;',
+    'border-radius:8px;background:#0f172a;color:#f1f5f9;outline:none;margin-bottom:12px">',
+    '<button id="pd-pin-btn" style="width:100%;padding:12px;background:#3b82f6;',
+    'color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;',
+    'cursor:pointer">Unlock</button>',
+    '<p id="pd-pin-err" style="color:#f87171;font-size:12px;margin:10px 0 0;',
+    'display:none">Incorrect PIN — please try again</p>',
+    '</div>'
+  ].join('');
+
+  document.documentElement.appendChild(overlay);
+
+  async function attempt() {
+    var val = document.getElementById('pd-pin-input').value.trim();
+    if (!val) return;
+    var h = await sha256(val);
+    if (h === correctHash) {
+      sessionStorage.setItem(SESSION_KEY, '1');
+      document.getElementById('pd-pin-overlay').remove();
+    } else {
+      document.getElementById('pd-pin-err').style.display = '';
+      document.getElementById('pd-pin-input').value = '';
+      document.getElementById('pd-pin-input').focus();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var btn = document.getElementById('pd-pin-btn');
+    var inp = document.getElementById('pd-pin-input');
+    if (btn) btn.addEventListener('click', attempt);
+    if (inp) inp.addEventListener('keydown', function(e){ if(e.key==='Enter') attempt(); });
+    if (inp) inp.focus();
+  });
+})();
+</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Profile &amp; Lookalike Finder — Pratt Digital</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Leaflet map library -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <!-- App styles -->
+  <link rel="stylesheet" href="styles.css">
+
+<script>
+/* ── Pratt Digital multi-dataset storage: customers ── */
+(function() {
+  var DS_KEY  = 'geo_pd_level-lifts_customers_datasets';
+  var ACT_KEY = 'geo_pd_level-lifts_customers_active';
+
+  function _all()   { try { return JSON.parse(localStorage.getItem(DS_KEY)||'{}'); } catch(e) { return {}; } }
+  function _save(o) { try { localStorage.setItem(DS_KEY, JSON.stringify(o)); } catch(e) {} }
+
+  window.pdSave_customers = function(data, name) {
+    var all = _all();
+    name = name || 'Dataset ' + (Object.keys(all).length + 1);
+    // Persist the CSV column metadata alongside the rows, so a restored dataset
+    // keeps the client's own column labels (e.g. "Eleven Retail Net Sales").
+    var meta = null;
+    try {
+      if (typeof window.pdCaptureMeta === 'function') meta = window.pdCaptureMeta('customers');
+      // Tools without a capture hook (e.g. HNW) set this directly instead.
+      if (!meta && window.__pdHnwMeta) meta = window.__pdHnwMeta;
+    } catch(e) {}
+    all[name] = { data: data, count: data.length, savedAt: new Date().toISOString(), meta: meta };
+    _save(all);
+    localStorage.setItem(ACT_KEY, name);
+  };
+  window.pdLoad_customers = function() {
+    var all = _all(), keys = Object.keys(all);
+    if (!keys.length) return null;
+    var name = localStorage.getItem(ACT_KEY);
+    if (!name || !all[name]) name = keys[0];
+    return Object.assign({ name: name }, all[name]);
+  };
+  window.pdAllDatasets_customers = function() { return _all(); };
+  window.pdSetActive_customers   = function(name) { localStorage.setItem(ACT_KEY, name); };
+  window.pdDeleteDataset_customers = function(name) {
+    var all = _all(); delete all[name]; _save(all);
+    var keys = Object.keys(all);
+    localStorage.setItem(ACT_KEY, keys.length ? keys[0] : '');
+  };
+  window.pdClear_customers = function() {
+    localStorage.removeItem(DS_KEY);
+    localStorage.removeItem(ACT_KEY);
+  };
+  window.pdRawGet_customers = function(name) {
+    var all = _all();
+    return all[name] || null;
+  };
+})();
+</script>
+</head>
+<body>
+<header>
+  <img class="header-logo" src="logo.jpg" alt="Pratt Digital">
+  <div class="header-divider"></div>
+  <h1>Customer Profile &amp; Lookalike Finder</h1>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="section-label">Your customer postcodes</div>
+    <label class="upload-label" id="uploadLabel">
+      <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls">
+      📂 <strong>Upload CSV or Excel</strong> or drag &amp; drop
+      <div id="fileName" style="font-size:11px;font-weight:500;margin-top:3px;color:var(--c1)"></div>
+    </label>
+    <textarea id="pasteArea" placeholder="Paste postcodes here&#10;SW1A 2AA&#10;M1 1AE&#10;B1 1BB&#10;&#10;One per row. Headers optional."></textarea>
+    <div class="format-hint">One postcode per row. CSV columns OK — postcode auto-detected. Name, revenue/value and owner (e.g. <code>AM</code>) columns are picked up and carried into the profile, exports and brief.</div>
+    <button class="btn-sample" onclick="loadSample()">↗ Load sample dataset</button>
+
+    <div id="groupPanel" style="display:none;margin-top:10px">
+      <div class="section-label" id="groupPanelLabel">Filter</div>
+      <div id="groupList" style="max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:6px;font-size:11px"></div>
+      <div style="display:flex;gap:5px;margin-top:5px">
+        <button class="btn-sample" style="flex:1;margin:0" onclick="setAllGroups(true)">Select all</button>
+        <button class="btn-sample" style="flex:1;margin:0" onclick="setAllGroups(false)">Clear</button>
+      </div>
+    </div>
+
+    <div id="rankPanel" style="display:none;margin-top:10px">
+      <div class="section-label">Rank districts by</div>
+      <div class="seg" style="display:flex;gap:4px">
+        <button id="btnRankCount" class="btn-sample active" style="flex:1;margin:0" onclick="setRankMode('count')">Count</button>
+        <button id="btnRankValue" class="btn-sample" style="flex:1;margin:0" onclick="setRankMode('value')">Value</button>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="analyseBtn" onclick="runAnalysis()" disabled>Build profile</button>
+    <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">Starting…</div>
+    </div>
+
+    <div id="statusMsg" class="status-msg">Load customer postcodes to build a demographic profile and find lookalike areas.</div>
+
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);">
+      <div class="format-hint" style="line-height:1.7">
+        <strong>Data sources</strong><br>
+        IMD 2019 (ONS) — deprivation deciles<br>
+        Land Registry HPI — house price bands<br>
+        ONS rural/urban classification<br>
+        ONS regional geography
+      </div>
+    </div>
+  </div>
+
+  <div class="content" id="content">
+    <div class="placeholder">
+      <div class="icon">📊</div>
+      <p><strong>Paste your customer postcodes on the left</strong><br>
+      The tool will profile your existing customer base by deprivation, house prices, urban/rural split and region — then find other areas of England with matching characteristics where you have no customers yet.</p>
+    </div>
+  </div>
+</div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Valid districts whitelist (loaded before data.js) -->
+  <script src="pd_csv.js"></script>
+  <script src="pd_map_pdf.js"></script>
+  <script src="valid_districts.js"></script>
+  <!-- Valid sectors whitelist -->
+  <script src="valid_sectors.js"></script>
+  <!-- HNW income band data -->
+  <script src="hnw_data.js"></script>
+  <!-- District data (loaded first so app.js can reference DISTRICT_DATA) -->
+  <script src="data.js"></script>
+  <!-- App logic -->
+  <script src="app.js"></script>
+
+<script>
+
+/* ─── PD dataset picker: customers ─── */
+(function() {
+
+  function fmtDate(s) {
+    try { return new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'}); }
+    catch(e) { return ''; }
+  }
+
+  function renderPicker(ns_active) {
+    var all = pdAllDatasets_customers();
+    var names = Object.keys(all);
+    // Find the element to replace: either the original label or the existing picker div
+    var lbl = document.getElementById('uploadLabel') || document.getElementById('pd-picker-customers');
+    if (!lbl) return;
+
+    var sel = '<select id="pd-sel-customers" style="width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;margin-bottom:6px;background:#fff">';
+    names.forEach(function(n) {
+      sel += '<option value="' + n.replace(/"/g,'&quot;') + '"' + (n === ns_active ? ' selected' : '') + '>'
+           + n + ' (' + all[n].count + ')</option>';
+    });
+    sel += '</select>';
+
+    lbl.outerHTML =
+      '<div id="pd-picker-customers" style="border:1.5px solid #7c3aed;border-radius:8px;padding:10px 12px;font-size:12px;">'
+      + '<div style="font-weight:600;color:#7c3aed;margin-bottom:6px">Saved datasets</div>'
+      + sel
+      + '<div style="display:flex;gap:6px;margin-bottom:8px">'
+      + '<button onclick="pdUseSelected_customers()" style="flex:1;padding:5px 0;background:#7c3aed;color:#fff;border:none;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer">Load selected</button>'
+      + '<button onclick="pdDeleteSelected_customers()" style="padding:5px 10px;background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db;border-radius:5px;font-size:11px;cursor:pointer">Delete</button>'
+      + '</div>'
+      + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
+      + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
+      + '&#43; Upload new dataset</label>'
+      + '</div>'
+      + '</div>';
+
+    document.getElementById('pd-fi-customers').addEventListener('change', function() {
+      var f = this.files[0]; if (!f) return;
+      var name = f.name.replace(/[.][^.]+$/, '') || 'Dataset';
+      var r = new FileReader();
+      r.onload = function(e) { pdTriggerParse_customers(e.target.result, name); };
+      r.readAsText(f);
+    });
+
+    if (ns_active && all[ns_active]) {
+      updateActiveBadge_customers(ns_active, all[ns_active]);
+    }
+  }
+
+  // Expose globally at IIFE scope so it's always set, even before first call
+  window.pdRenderPicker_customers = renderPicker;
+
+  function updateActiveBadge_customers(name, info) {
+    var existing = document.getElementById('pd-active-customers');
+    var html = '<div id="pd-active-customers" style="margin-top:6px;padding:6px 10px;background:rgba(0,0,0,0.04);border-radius:6px;font-size:11px;color:#374151">'
+      + '&#10003; <strong>' + name + '</strong> &mdash; ' + info.count + ' records'
+      + (info.savedAt ? ' &middot; saved ' + fmtDate(info.savedAt) : '')
+      + '</div>';
+    if (existing) { existing.outerHTML = html; }
+    else {
+      var picker = document.getElementById('pd-picker-customers');
+      if (picker) picker.insertAdjacentHTML('afterend', html);
+    }
+  }
+
+  window.pdUseSelected_customers = function() {
+    var sel = document.getElementById('pd-sel-customers');
+    if (!sel) return;
+    var name = sel.value;
+    var all = pdAllDatasets_customers();
+    if (!all[name]) return;
+    pdSetActive_customers(name);
+    var data = all[name].data;
+    if (typeof rawData !== 'undefined') rawData = data;
+    if(typeof pdRestoreMeta==="function"){try{pdRestoreMeta(all&&all[name]?all[name].meta:null,"customers");}catch(e){}}if(typeof checkReady==="function") checkReady();
+    updateActiveBadge_customers(name, all[name]);
+  };
+
+  window.pdDeleteSelected_customers = function() {
+    var sel = document.getElementById('pd-sel-customers');
+    if (!sel) return;
+    var name = sel.value;
+    if (!confirm('Delete dataset "' + name + '"?')) return;
+    pdDeleteDataset_customers(name);
+    var all = pdAllDatasets_customers();
+    if (Object.keys(all).length) {
+      renderPicker(pdLoad_customers() ? pdLoad_customers().name : '');
+      pdUseSelected_customers();
+    } else {
+      location.reload();
+    }
+  };
+
+  window.pdTriggerParse_customers = function(text, name) {
+    if (typeof _pdOrigParse_customers === 'function') {
+      _pdOrigParse_customers(text);
+      setTimeout(function() {
+        var data = (typeof rawData !== 'undefined') ? rawData : [];
+        if (data.length) {
+          pdSave_customers(data, name);
+          renderPicker(name);
+          updateActiveBadge_customers(name, pdAllDatasets_customers()[name]);
+          if(typeof checkReady==="function") checkReady();
+        }
+      }, 150);
+    }
+  };
+
+  window._pdOrigParse_customers = null;
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var all = pdAllDatasets_customers();
+    var names = Object.keys(all);
+    var active = pdLoad_customers();
+
+    if (names.length) {
+      renderPicker(active ? active.name : names[0]);
+      if (active && active.data && active.data.length) {
+        if (typeof rawData !== 'undefined') rawData = active.data;
+        var name = active.name; // make `name` available to on_load_extra (same scope as pdUseSelected)
+        if(typeof pdRestoreMeta==="function"){try{pdRestoreMeta(all&&all[name]?all[name].meta:null,"customers");}catch(e){}}if(typeof checkReady==="function") checkReady();
+      }
+    }
+  });
+
+})();
+
+document.addEventListener('DOMContentLoaded', function() {
+  if (typeof parseCSV === 'function') {
+    _pdOrigParse_customers = parseCSV;
+    parseCSV = function(text) {
+      _pdOrigParse_customers(text);
+      // If picker isn't shown yet (first upload), save and render
+      if (!document.getElementById('pd-picker-customers')) {
+        setTimeout(function() {
+          var data = (typeof rawData !== 'undefined') ? rawData : [];
+          if (!data.length) return;
+          var fi = document.getElementById('fileInput');
+          var name = (fi && fi.files && fi.files[0])
+            ? fi.files[0].name.replace(/[.][^.]+$/, '') : 'Customers';
+          pdSave_customers(data, name);
+          if (typeof pdRenderPicker_customers === 'function') pdRenderPicker_customers(name);
+          if(typeof checkReady==="function") checkReady();
+        }, 150);
+      }
+    };
+  }
+});
+</script>
+<script>window.PD_FEEDBACK = { client: 'Level Lifts' };</script>
+<script src="../../../pd_feedback.js" defer></script>
+</body>
+</html>

@@ -369,7 +369,7 @@ footer {
       </div>
       <div class="tool-cta">
         <button class="tool-btn" onclick="event.stopPropagation(); loadTool('overlap-map.html', event)">Open tool →</button>
-        <span class="tool-note">Upload CSV or paste postcodes</span>
+        <span class="tool-note">Upload CSV or Excel, or paste postcodes</span>
       </div>
     </a>
 
@@ -981,8 +981,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTool();
       + 'style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">'
       + '</div>'
       + '<div style="flex:1;min-width:160px">'
-      + '<label style="display:block;font-size:12px;color:#6b7280;margin-bottom:4px">CSV / TXT file</label>'
-      + '<input id="pd-new-file" type="file" accept=".csv,.txt" '
+      + '<label style="display:block;font-size:12px;color:#6b7280;margin-bottom:4px">CSV or Excel file (or drop it here)</label>'
+      + '<input id="pd-new-file" type="file" accept=".csv,.txt,.xlsx,.xls" '
       + 'style="width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;background:#fff">'
       + '</div>'
       + '<button onclick="pdLauncherUpload()" style="padding:8px 18px;background:#4f46e5;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap">Save Dataset</button>'

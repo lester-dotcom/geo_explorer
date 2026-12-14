@@ -140,6 +140,9 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
 .conv-bubble span { font-size: 9px; font-weight: 500; opacity: .95; }
 .conv-bubble.low { background: #fff !important; color: #94a3b8; border: 1.5px dashed #94a3b8; box-shadow: none; }
 /* conv-band-toggles */
+/* conv-unique-customers */
+.uniq-tick { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text); white-space: nowrap; }
+.uniq-tick input { margin: 0; accent-color: var(--pd-green-dark, #8aa009); cursor: pointer; }
 .band-tog { display: flex; align-items: center; gap: 4px; padding: 3px 7px; font-family: "DM Sans", sans-serif; font-size: 10px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; transition: all .12s; white-space: nowrap; }
 .band-tog:hover { border-color: var(--muted); }
 .band-tog.off { color: var(--muted); background: var(--surface2); text-decoration: line-through; opacity: .6; }
@@ -220,8 +223,8 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
       </div>
       <div class="ds-body">
         <label class="upload-label" id="ul-c">
-          <input type="file" id="fi-c" accept=".csv,.txt">
-          📂 <strong>Upload CSV</strong> or drag & drop
+          <input type="file" id="fi-c" accept=".csv,.txt,.xlsx,.xls">
+          📂 <strong>Upload CSV or Excel</strong> or drag & drop
           <div class="fn" id="fn-c"></div>
         </label>
         <textarea id="pa-c" placeholder="Paste postcodes here&#10;SW1A 2AA&#10;M1 1AE…"></textarea>
@@ -238,8 +241,8 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
       </div>
       <div class="ds-body">
         <label class="upload-label" id="ul-l">
-          <input type="file" id="fi-l" accept=".csv,.txt">
-          📂 <strong>Upload CSV</strong> or drag & drop
+          <input type="file" id="fi-l" accept=".csv,.txt,.xlsx,.xls">
+          📂 <strong>Upload CSV or Excel</strong> or drag & drop
           <div class="fn" id="fn-l"></div>
         </label>
         <textarea id="pa-l" placeholder="name,postcode (name optional)&#10;Bond Street,W1S 1NB&#10;Manchester,M3 2BQ"></textarea>
@@ -343,6 +346,12 @@ body:not(.mode-conversion) .conv-only { display: none !important; }
       <div class="conv-ctrl conv-only" title="Areas with fewer enquiries than this are greyed out and left out of the best and worst lists">
         Min enquiries: <input type="range" id="minEnqSlider" min="5" max="100" step="5" value="20" oninput="updateMinEnq()">
         <span class="val" id="minEnqVal">20</span>
+      </div>
+
+      <div class="conv-ctrl conv-only" title="Count each customer once, so one person ordering six items is one order. Customers are matched by postcode plus email, phone, company or name.">
+        Count once per customer:
+        <label class="uniq-tick"><input type="checkbox" id="uniqEnq" onchange="updateUnique()"> Enquiries</label>
+        <label class="uniq-tick"><input type="checkbox" id="uniqOrd" onchange="updateUnique()"> Orders</label>
       </div>
 
       <div class="legend conv-only" id="convLegend" title="Click a colour to show or hide it on the map">
@@ -1650,6 +1659,8 @@ const conv = {
   minEnq: { area: 20, district: 10 },
   hideLow: false,
   hiddenBands: { red: false, amber: false, green: false },
+  uniqEnq: false,
+  uniqOrd: false,
   groups: [],
   summary: null,
   markers: {}
@@ -1742,6 +1753,59 @@ function updateMinEnq() {
   if (conv.groups.length) { classifyGroups(); drawConversion(); renderConversionPanels(); }
 }
 
+/* Count once per customer. Settings persist between visits. */
+function updateUnique() {
+  conv.uniqEnq = document.getElementById('uniqEnq').checked;
+  conv.uniqOrd = document.getElementById('uniqOrd').checked;
+  try { localStorage.setItem('geo_conv_unique', JSON.stringify({ e: conv.uniqEnq, o: conv.uniqOrd })); } catch (e) {}
+  if (analysed && mode === 'conversion') buildConversion({ fit: false });
+}
+(function restoreUnique() {
+  try {
+    const u = JSON.parse(localStorage.getItem('geo_conv_unique') || 'null');
+    if (!u) return;
+    conv.uniqEnq = !!u.e; conv.uniqOrd = !!u.o;
+    const set = () => {
+      const a = document.getElementById('uniqEnq'), b = document.getElementById('uniqOrd');
+      if (a) a.checked = conv.uniqEnq;
+      if (b) b.checked = conv.uniqOrd;
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', set); else set();
+  } catch (e) {}
+})();
+
+/* The same customer: same full postcode plus the same email, phone, company or
+   customer ID (held as a hash), else the same name. With none of those, the
+   full postcode alone. */
+function custKey(r) {
+  const pc = PDCSV.pcKey(r.postcode);
+  if (r.cid) return pc + '|' + r.cid;
+  const n = r.name ? String(r.name).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  return n ? pc + '|n:' + n : pc;
+}
+
+/* One row per customer: refs and values from every merged row are kept. */
+function collapseByCustomer(rows) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = custKey(r);
+    let e = m.get(k);
+    if (!e) { e = Object.assign({}, r, { _refs: [], _n: 0, value: null }); m.set(k, e); }
+    e._n++;
+    const rk = refKey(r.ref);
+    if (rk && e._refs.indexOf(rk) < 0) e._refs.push(rk);
+    if (r.value != null) e.value = (e.value || 0) + r.value;
+  }
+  return [...m.values()];
+}
+
+/* What a file's customers were matched on, for the notes. */
+function custBasis(rows, meta) {
+  if (rows.some(r => r.cid)) return 'postcode and ' + ((meta && meta.custLabel) || 'customer ID');
+  if (rows.some(r => r.name)) return 'postcode and ' + ((meta && meta.hasName && meta.nameLabel) || 'name');
+  return 'full postcode only (no name, email, phone or company column)';
+}
+
 function toggleHideLow() {
   conv.hideLow = !conv.hideLow;
   document.getElementById('btn-hide-low').classList.toggle('off', conv.hideLow);
@@ -1791,8 +1855,9 @@ function refLabel(meta) {
 /* Count enquiries and conversions per area or district. */
 function computeConversion() {
   const level = conv.level;
-  const enq = cData.filter(r => inGroup(r, cMeta));
-  const ord = lData.filter(r => inGroup(r, lMeta));
+  let enq = cData.filter(r => inGroup(r, cMeta));
+  let ord = lData.filter(r => inGroup(r, lMeta));
+  const enqRows = enq.length, ordRows = ord.length;
 
   // Orders by reference: count and value per ref (one enquiry can have several orders).
   const ordByRef = new Map();
@@ -1802,6 +1867,7 @@ function computeConversion() {
     const e = ordByRef.get(k) || { n: 0, value: 0, hasValue: false };
     e.n++;
     if (o.value != null) { e.value += o.value; e.hasValue = true; }
+    (e.custs = e.custs || new Set()).add(custKey(o));
     ordByRef.set(k, e);
   }
   const enqRefs = new Set(enq.map(r => refKey(r.ref)).filter(Boolean));
@@ -1818,6 +1884,9 @@ function computeConversion() {
   for (const r of enq) if (ordRefSet.has(refKey(r.ref))) revMatched++;
   const looksSwapped = !useRef && enq.length > 0 && revMatched / enq.length >= 0.3;
   const hasValue = !!(lMeta && lMeta.hasValue);
+
+  if (conv.uniqEnq) enq = collapseByCustomer(enq);
+  let ordCustomers = null;
 
   const groups = new Map();
   const grp = key => {
@@ -1836,27 +1905,36 @@ function computeConversion() {
   };
 
   const creditedRefs = new Set();
+  const creditedCust = new Set();
   for (const r of enq) {
     const g = grp(convKey(r.postcode, level));
     g.enq++;
     addPoint(g, r.postcode, false);
     if (useRef) {
-      const k = refKey(r.ref);
       // A ref repeated in the enquiries file is credited once, to its first row.
-      if (k && ordByRef.has(k) && !creditedRefs.has(k)) {
+      // A merged customer converts if any of their enquiries did.
+      const refs = r._refs || [refKey(r.ref)];
+      let hit = false, fresh = false;
+      for (const k of refs) {
+        if (!k || !ordByRef.has(k) || creditedRefs.has(k)) continue;
         creditedRefs.add(k);
         const o = ordByRef.get(k);
-        g.conv++;
+        hit = true;
         g.orders += o.n;
         g.value += o.value;
+        for (const c of (o.custs || [])) if (!creditedCust.has(c)) { creditedCust.add(c); fresh = true; }
       }
+      // Unique orders: a customer's orders convert one enquiry, not several.
+      if (hit && (!conv.uniqOrd || fresh)) g.conv++;
     }
   }
   if (!useRef) {
-    for (const o of ord) {
+    const ordList = conv.uniqOrd ? collapseByCustomer(ord) : ord;
+    if (conv.uniqOrd) ordCustomers = ordList.length;
+    for (const o of ordList) {
       const g = grp(convKey(o.postcode, level));
       g.conv++;
-      g.orders++;
+      g.orders += o._n || 1;
       if (o.value != null) g.value += o.value;
       addPoint(g, o.postcode, true);
     }
@@ -1885,9 +1963,26 @@ function computeConversion() {
     ordersUnmatched: useRef ? ord.length - ordersMatched : null,
     refName: refLabel(lMeta) || refLabel(cMeta),
     enqHasRef: !!refLabel(cMeta), ordHasRef: !!refLabel(lMeta),
-    valueLabel: hasValue ? lMeta.valueLabel : null
+    valueLabel: hasValue ? lMeta.valueLabel : null,
+    uniqEnq: conv.uniqEnq, uniqOrd: conv.uniqOrd,
+    enqRows, ordRows, enqMerged: conv.uniqEnq ? enqRows - enq.length : 0,
+    ordCustomers,
+    uniqueNote: uniqueNote(enqRows, enq.length, ordRows, ordCustomers, useRef)
   };
   classifyGroups();
+}
+
+function uniqueNote(enqRows, enqCust, ordRows, ordCust, useRef) {
+  const bits = [];
+  if (conv.uniqEnq) {
+    bits.push(`Each customer's enquiries are counted once (${enqRows.toLocaleString()} enquiry rows from ${enqCust.toLocaleString()} customers, matched on ${custBasis(cData, cMeta)}).`);
+  }
+  if (conv.uniqOrd) {
+    bits.push(useRef
+      ? `Each customer's orders count as one conversion, however many items they ordered (matched on ${custBasis(lData, lMeta)}).`
+      : `Each customer's orders count once (${ordRows.toLocaleString()} order rows from ${(ordCust || 0).toLocaleString()} customers, matched on ${custBasis(lData, lMeta)}).`);
+  }
+  return bits.join(' ');
 }
 
 /* Apply the minimum-volume rule and flag statistically clear winners/losers. */
@@ -2022,8 +2117,8 @@ function renderConversionPanels() {
   const min = conv.minEnq[conv.level];
 
   let stats = `
-    <div class="stat"><div class="num">${s.enq.toLocaleString()}</div><div class="lbl">Enquiries placed</div></div>
-    <div class="stat overlap"><div class="num">${s.conv.toLocaleString()}</div><div class="lbl">Converted</div></div>
+    <div class="stat"><div class="num">${s.enq.toLocaleString()}</div><div class="lbl">${s.uniqEnq ? 'Customers enquiring' : 'Enquiries placed'}</div></div>
+    <div class="stat overlap"><div class="num">${s.conv.toLocaleString()}</div><div class="lbl">${(s.uniqOrd || (s.uniqEnq && s.useRef)) ? 'Customers converted' : 'Converted'}</div></div>
     <div class="stat" style="grid-column:1/-1"><div class="num">${pct(s.rate)}</div><div class="lbl">Overall conversion rate</div></div>`;
   if (s.hasValue && s.value) {
     stats += `
@@ -2041,6 +2136,7 @@ function renderConversionPanels() {
     if (s.enqHasRef !== s.ordHasRef) note += ' Add the same reference column to both files for exact matching.';
   }
   note += ` Enquiries without a valid postcode can't be placed and are left out.`;
+  if (s.uniqueNote) note += ` <strong>${s.uniqueNote}</strong>`;
   document.getElementById('convMatchNote').innerHTML = note;
 
   const ranked = conv.groups.filter(g => g.enough && g.rate != null);
@@ -2095,7 +2191,7 @@ function buildConversion(opts) {
     setStatus('Both datasets look like the same file. Put enquiries in Dataset 1 and orders in Dataset 2.', 'error');
     return;
   }
-  setStatus(`${s.enq.toLocaleString()} enquiries, ${s.conv.toLocaleString()} converted (${pct(s.rate)}). ` +
+  setStatus(`${s.enq.toLocaleString()} ${s.uniqEnq ? 'customers enquiring' : 'enquiries'}, ${s.conv.toLocaleString()} converted (${pct(s.rate)}). ` +
     `${ranked} ${conv.level === 'area' ? 'areas' : 'districts'} have enough volume to compare.` +
     (s.useRef ? '' : ' Orders counted by postcode, not matched by reference.'),
     'success');
@@ -2125,6 +2221,7 @@ function exportConversion() {
   rows.push([]);
   rows.push(['Overall', s.enq, s.conv, r1(s.rate), 100]);
   rows.push([s.useRef ? `Matched by ${s.refName}: ${s.ordersMatched} of ${s.ordersTotal} orders` : 'Orders counted by their own postcode']);
+  if (s.uniqueNote) rows.push([s.uniqueNote]);
   downloadCSV(rows, `conversion_by_${conv.level}.csv`);
 }
 
@@ -2219,9 +2316,9 @@ function generateConversionBrief() {
   const thead = `<thead><tr><th>${level === 'area' ? 'Area' : 'District'}</th><th>Enquiries</th><th>Converted</th><th>Rate</th><th>Index</th><th>Likely range</th>${s.hasValue ? '<th>Value / enquiry</th>' : ''}<th>Vs average</th></tr></thead>`;
   const table = list => `<table class="tbl">${thead}<tbody>${list.map(row).join('')}</tbody></table>`;
 
-  const method = s.useRef
+  const method = (s.useRef
     ? `Each order was matched to the enquiry it came from using ${esc(s.refName)} (${s.ordersMatched.toLocaleString()} of ${s.ordersTotal.toLocaleString()} orders matched), and credited to the enquiry's postcode.${s.ordersUnmatched ? ` ${s.ordersUnmatched.toLocaleString()} orders had no matching enquiry with a postcode and are not counted.` : ''}`
-    : `The two files share no reference column, so orders are counted by their own postcode. Rates are approximate: an order can sit in a different ${lvl1} from its enquiry.`;
+    : `The two files share no reference column, so orders are counted by their own postcode. Rates are approximate: an order can sit in a different ${lvl1} from its enquiry.`) + (s.uniqueNote ? ' ' + s.uniqueNote : '');
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -2389,7 +2486,7 @@ function loadSample(ds) {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';
@@ -2534,7 +2631,7 @@ function loadSample(ds) {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-locations" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-locations" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';

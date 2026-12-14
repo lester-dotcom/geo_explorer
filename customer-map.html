@@ -186,7 +186,7 @@ textarea::placeholder { color: var(--muted); }
     <div>
       <div class="section-label">Load customer postcodes</div>
       <label class="upload-label" id="uploadLabel">
-        <input type="file" id="fileInput" accept=".csv,.txt">
+        <input type="file" id="fileInput" accept=".csv,.txt,.xlsx,.xls">
         <div class="upload-icon">📂</div>
         <p><strong>Click to upload</strong> or drag & drop</p>
         <p style="margin-top:3px;font-size:11px">CSV or TXT — one postcode per row</p>
@@ -1108,7 +1108,7 @@ async function exportMapPDF() {
       + '</div>'
       + '<div style="border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;font-size:11px">'
       + '<label style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">'
-      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx" style="display:none">'
+      + '<input type="file" id="pd-fi-customers" accept=".csv,.txt,.xlsx,.xls" style="display:none">'
       + '&#43; Upload new dataset</label>'
       + '</div>'
       + '</div>';
